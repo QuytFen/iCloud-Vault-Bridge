@@ -1,4 +1,4 @@
-# Manual iCloud Bridge
+# Manual iCloud Bridge for Obsidian
 
 An Obsidian plugin for manual or automatic syncing of a local Windows vault with a vault in iCloud Drive, so you can move your notes between your laptop, iPhone, and iPad.
 
