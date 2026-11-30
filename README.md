@@ -1,4 +1,4 @@
-# Manual iCloud Bridge for Obsidian
+# iCloud Vault Bridge for Obsidian
 
 An Obsidian plugin for manual or automatic syncing of a local Windows vault with a vault in iCloud Drive, so you can move your notes between your laptop, iPhone, and iPad.
 
@@ -34,6 +34,8 @@ English buttons, settings, previews, and plugin notifications.
 
 > **One-way actions:** Upload and Download use the selected source as the winner, even if the destination file is newer. Review the preview before confirming.
 
+The internal plugin ID and installation folder remain `manual-icloud-bridge` for compatibility with existing installations.
+
 ## Install in Obsidian
 
 1. Download the plugin files or extract the release ZIP.
@@ -55,7 +57,7 @@ English buttons, settings, previews, and plugin notifications.
 
    Place the files directly inside `manual-icloud-bridge`; do not nest another folder with the same name inside it. No build step is required.
 
-5. Open Obsidian and go to **Settings → Community plugins**. Enable community plugins if needed, then enable **Manual iCloud Bridge**.
+5. Open Obsidian and go to **Settings → Community plugins**. Enable community plugins if needed, then enable **iCloud Vault Bridge**.
 6. Open the plugin settings and click **Choose Folder** under **iCloud Vault Folder** to select the matching **vault folder inside iCloud Drive**. Select the folder containing your notes, not the entire iCloud Drive directory.
 
 Typical layout:
@@ -70,7 +72,7 @@ Use the actual iCloud Drive location shown on your laptop.
 ## How to use
 
 1. Close Obsidian on your iPhone or iPad and wait for iCloud for Windows to finish downloading changes.
-2. In desktop Obsidian, click the plugin's sync ribbon icon, or press **Ctrl+P** and search for **Manual iCloud Bridge**.
+2. In desktop Obsidian, click the plugin's sync ribbon icon, or press **Ctrl+P** and search for **iCloud Vault Bridge**.
 3. Select **Open Sync Panel** and choose **Two-way Sync**, **Upload (PC → iCloud)**, or **Download (iCloud → PC)**. You can also run each action directly from the Command Palette.
 4. Review the file list and copy direction. Click **Back Up and Run** to proceed.
 5. Wait for iCloud for Windows to finish uploading before opening the vault on your iPhone or iPad.

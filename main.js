@@ -190,7 +190,7 @@ class Preview extends Modal {
 class BridgePanel extends Modal {
   constructor(app, plugin) { super(app); this.plugin = plugin; }
   onOpen() {
-    this.contentEl.createEl('h2', { text: 'Manual Sync' });
+    this.contentEl.createEl('h2', { text: 'iCloud Vault Bridge' });
     this.contentEl.createEl('p', { text: 'Current vault: ' + this.plugin.vaultPath() });
     this.contentEl.createEl('p', { text: 'iCloud folder: ' + (this.plugin.settings.cloudPath || 'Not selected — open Path Settings below.') });
     this.contentEl.createEl('p', { text: 'Use Two-way Sync to update both folders and keep the newer version of each file. iCloud for Windows handles network uploads and downloads; this plugin cannot confirm server sync status.' });
@@ -317,7 +317,7 @@ class BridgeSettings extends PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl('h2', { text: 'Manual iCloud Bridge' });
+    containerEl.createEl('h2', { text: 'iCloud Vault Bridge' });
     containerEl.createEl('p', { text: 'Keep your working vault outside iCloud Drive. Select the iCloud vault folder created on your iPhone or iPad (the folder containing your .md files), not the entire iCloud Drive folder. Install and sign in to iCloud for Windows on your laptop to sync with your Apple devices.' });
     new Setting(containerEl).setName('iCloud Vault Folder').setDesc('Paste the full path or click Choose Folder. The plugin syncs your local vault with this folder.').addText(t => t.setPlaceholder('C:\\Users\\…\\iCloudDrive\\Obsidian\\Overall').setValue(this.plugin.settings.cloudPath).onChange(async value => { this.plugin.settings.cloudPath = value; await this.plugin.saveSettings(); })).addButton(b => b.setButtonText('Choose Folder').onClick(async () => {
       try { const selected = await pickFolder(); if (selected) { this.plugin.settings.cloudPath = selected; await this.plugin.saveSettings(); this.display(); } } catch (e) { new Notice('Could not open the folder picker. Paste the folder path into the field instead: ' + e.message); }

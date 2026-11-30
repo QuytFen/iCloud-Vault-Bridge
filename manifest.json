@@ -1,6 +1,6 @@
 {
   "id": "manual-icloud-bridge",
-  "name": "Manual iCloud Bridge",
+  "name": "iCloud Vault Bridge",
   "version": "1.3.0",
   "minAppVersion": "1.5.0",
   "description": "Upload, download, or automatically sync a local vault with an iCloud Drive folder, with backups.",

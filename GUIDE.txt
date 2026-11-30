@@ -1,4 +1,4 @@
-MANUAL ICLOUD BRIDGE - 1.3.0
+ICLOUD VAULT BRIDGE - 1.3.0
 USER GUIDE
 
 REQUIREMENTS
@@ -20,7 +20,7 @@ INSTALL IN OBSIDIAN
 3. Make sure main.js, manifest.json, and styles.css are directly inside that
    folder. Do not nest a second manual-icloud-bridge folder inside it.
 4. Open Obsidian > Settings > Community plugins. Enable community plugins
-   if needed, then enable Manual iCloud Bridge.
+   if needed, then enable iCloud Vault Bridge.
 5. Open the plugin settings. Under iCloud Vault Folder, click Choose Folder
    or paste the full path to the matching vault folder in iCloud Drive.
    Choose the folder containing your notes, not the entire iCloud Drive.
@@ -36,7 +36,7 @@ existing destination file is newer. Destination-only files are kept.
 1. Close Obsidian on your iPhone/iPad and wait for iCloud for Windows to
    finish downloading changes.
 2. Click the plugin's sync ribbon icon, or press Ctrl+P and search for
-   Manual iCloud Bridge. Select Open Sync Panel or an action directly.
+   iCloud Vault Bridge. Select Open Sync Panel or an action directly.
 3. Choose Two-way Sync, Upload (PC -> iCloud), or Download (iCloud -> PC).
    The actual buttons use an arrow symbol instead of ->.
 4. Review the preview and copy directions. Click Back Up and Run to proceed,
