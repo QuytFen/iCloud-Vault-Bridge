@@ -18,9 +18,9 @@ The plugin runs on Windows only. You do not need to install it on your iPhone or
 
 | Action | What it does |
 | --- | --- |
-| **Sync hai chiều** — Two-way sync | Compares both folders and copies the version with the newer modification time. Files present on only one side are copied to the other. |
-| **Tải lên (PC → iCloud)** — Upload | Copies files from your local vault to the iCloud vault folder. |
-| **Tải xuống (iCloud → PC)** — Download | Copies files from the iCloud vault folder to your local vault. |
+| **Two-way Sync** | Compares both folders and copies the version with the newer modification time. Files present on only one side are copied to the other. |
+| **Upload (PC → iCloud)** | Copies files from your local vault to the iCloud vault folder. |
+| **Download (iCloud → PC)** | Copies files from the iCloud vault folder to your local vault. |
 
 - Shows a preview before copying files.
 - Backs up existing destination files before overwriting them.
@@ -30,8 +30,6 @@ The plugin runs on Windows only. You do not need to install it on your iPhone or
 - Offers commands through Obsidian's Command Palette.
 
 > **One-way actions:** Upload and Download use the selected source as the winner, even if the destination file is newer. Review the preview before confirming.
-
-The current plugin interface uses Vietnamese labels; the table above provides their English meanings.
 
 ## Install in Obsidian
 
@@ -55,7 +53,7 @@ The current plugin interface uses Vietnamese labels; the table above provides th
    Place the files directly inside `manual-icloud-bridge`; do not nest another folder with the same name inside it. No build step is required.
 
 5. Open Obsidian and go to **Settings → Community plugins**. Enable community plugins if needed, then enable **Manual iCloud Bridge**.
-6. Open the plugin settings and choose the matching **vault folder inside iCloud Drive**. Select the folder containing your notes, not the entire iCloud Drive directory.
+6. Open the plugin settings and click **Choose Folder** under **iCloud Vault Folder** to select the matching **vault folder inside iCloud Drive**. Select the folder containing your notes, not the entire iCloud Drive directory.
 
 Typical layout:
 
@@ -70,8 +68,8 @@ Use the actual iCloud Drive location shown on your laptop.
 
 1. Close Obsidian on your iPhone or iPad and wait for iCloud for Windows to finish downloading changes.
 2. In desktop Obsidian, click the plugin's sync ribbon icon, or press **Ctrl+P** and search for **Manual iCloud Bridge**.
-3. Open the sync panel and choose **Sync hai chiều**, **Tải lên**, or **Tải xuống**. You can also run each action directly from the Command Palette.
-4. Review the file list and copy direction. Click **Sao lưu và thực hiện** (Back up and execute) to proceed.
+3. Select **Open Sync Panel** and choose **Two-way Sync**, **Upload (PC → iCloud)**, or **Download (iCloud → PC)**. You can also run each action directly from the Command Palette.
+4. Review the file list and copy direction. Click **Back Up and Run** to proceed.
 5. Wait for iCloud for Windows to finish uploading before opening the vault on your iPhone or iPad.
 
 Try a single test note first. Avoid editing the vault on multiple devices at the same time.

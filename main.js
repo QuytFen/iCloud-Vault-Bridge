@@ -162,7 +162,7 @@ return module.exports;
 
 function pickFolder() {
   return new Promise((resolve, reject) => {
-    const script = 'Add-Type -AssemblyName System.Windows.Forms; $picker = New-Object System.Windows.Forms.FolderBrowserDialog; $picker.Description = "Chon thu muc vault trong iCloud Drive"; $picker.ShowNewFolderButton = $false; if ($picker.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::Write($picker.SelectedPath) }; $picker.Dispose()';
+    const script = 'Add-Type -AssemblyName System.Windows.Forms; $picker = New-Object System.Windows.Forms.FolderBrowserDialog; $picker.Description = "Choose the vault folder in iCloud Drive"; $picker.ShowNewFolderButton = $false; if ($picker.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::Write($picker.SelectedPath) }; $picker.Dispose()';
     execFile('powershell.exe', ['-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-Command', script], { windowsHide: true, encoding: 'utf8' }, (err, stdout) => err ? reject(err) : resolve(stdout.trim()));
   });
 }
@@ -170,16 +170,16 @@ class Preview extends Modal {
   constructor(app, plugin, plan, direction) { super(app); Object.assign(this, { plugin, plan, direction }); }
   onOpen() {
     const { contentEl } = this;
-    contentEl.createEl('h2', { text: this.direction === 'upload' ? 'Tải lên — PC → iCloud' : this.direction === 'download' ? 'Tải xuống — iCloud → PC' : 'Sync hai chiều — lấy bản sửa mới nhất' });
-    contentEl.createEl('p', { text: 'Nguồn: ' + this.plan.source });
-    contentEl.createEl('p', { text: 'Đích: ' + this.plan.target });
+    contentEl.createEl('h2', { text: this.direction === 'upload' ? 'Upload — PC → iCloud' : this.direction === 'download' ? 'Download — iCloud → PC' : 'Two-way Sync — keep the newer version' });
+    contentEl.createEl('p', { text: 'Source: ' + this.plan.source });
+    contentEl.createEl('p', { text: 'Destination: ' + this.plan.target });
     const replace = this.plan.actions.filter(x => x.kind === 'replace').length;
     contentEl.createEl('p', { text: `${this.plan.actions.length - replace} file mới · ${replace} file ghi đè · ${this.plan.unchanged} file giống nhau. ${this.plan.conflicts.length} file xung đột được bỏ qua.` });
     contentEl.createEl('p', { text: this.plan.mode !== 'sync' ? 'Chép một chiều theo hướng đã chọn. File khác nội dung ở đích sẽ bị ghi đè kể cả khi mới hơn nguồn; bản cũ được sao lưu. File chỉ có ở đích được giữ nguyên. Đợi iCloud tải đủ và đóng Obsidian trên thiết bị khác trước khi thực hiện.' : 'Cùng đường dẫn: lấy bản có thời gian sửa cuối mới hơn. File chỉ có một bên được chép sang bên kia. Khác nội dung nhưng trùng thời gian: bỏ qua, không ghi đè. Bản cũ được sao lưu; không tự xóa hay gộp file. Đợi iCloud tải đủ và đóng Obsidian trên thiết bị khác trước khi Sync.' });
     const list = contentEl.createEl('ul', { cls: 'micb-preview' });
     for (const action of this.plan.actions) list.createEl('li', { text: `${action.direction === 'upload' ? 'PC → iCloud' : 'iCloud → PC'} · ${action.kind === 'add' ? 'Thêm' : 'Ghi đè'}: ${action.rel}` });
     for (const rel of this.plan.conflicts) list.createEl('li', { text: 'Bỏ qua — khác nội dung, trùng thời gian: ' + rel });
-    new Setting(contentEl).addButton(b => b.setButtonText('Hủy').onClick(() => this.close())).addButton(b => b.setButtonText(this.plan.actions.length ? 'Sao lưu và thực hiện' : 'Không có thay đổi').setCta().setDisabled(!this.plan.actions.length).onClick(async () => {
+    new Setting(contentEl).addButton(b => b.setButtonText('Cancel').onClick(() => this.close())).addButton(b => b.setButtonText(this.plan.actions.length ? 'Back Up and Run' : 'No Changes').setCta().setDisabled(!this.plan.actions.length).onClick(async () => {
       b.setDisabled(true);
       this.close();
       await this.plugin.perform(this.plan, this.direction);
@@ -190,13 +190,13 @@ class Preview extends Modal {
 class BridgePanel extends Modal {
   constructor(app, plugin) { super(app); this.plugin = plugin; }
   onOpen() {
-    this.contentEl.createEl('h2', { text: 'Đồng bộ thủ công' });
-    this.contentEl.createEl('p', { text: 'Vault hiện tại: ' + this.plugin.vaultPath() });
-    this.contentEl.createEl('p', { text: 'Thư mục iCloud: ' + (this.plugin.settings.cloudPath || 'Chưa chọn — mở phần Cài đặt bên dưới.') });
+    this.contentEl.createEl('h2', { text: 'Manual Sync' });
+    this.contentEl.createEl('p', { text: 'Current vault: ' + this.plugin.vaultPath() });
+    this.contentEl.createEl('p', { text: 'iCloud folder: ' + (this.plugin.settings.cloudPath || 'Not selected — open Path Settings below.') });
     this.contentEl.createEl('p', { text: 'Bấm Sync để cập nhật cả hai thư mục. Bản sửa cuối mới hơn được giữ. iCloud vẫn phụ trách tải lên và tải xuống qua mạng; plugin không xác nhận trạng thái máy chủ.' });
-    new Setting(this.contentEl).addButton(b => b.setButtonText('Sync hai chiều').setCta().onClick(() => { this.close(); this.plugin.preview(); }));
-    new Setting(this.contentEl).addButton(b => b.setButtonText('Tải lên (PC → iCloud)').onClick(() => { this.close(); this.plugin.preview('upload'); })).addButton(b => b.setButtonText('Tải xuống (iCloud → PC)').onClick(() => { this.close(); this.plugin.preview('download'); }));
-    new Setting(this.contentEl).addButton(b => b.setButtonText('Cài đặt đường dẫn').onClick(() => { this.close(); this.app.setting.open(); this.app.setting.openTabById(this.plugin.manifest.id); }));
+    new Setting(this.contentEl).addButton(b => b.setButtonText('Two-way Sync').setCta().onClick(() => { this.close(); this.plugin.preview(); }));
+    new Setting(this.contentEl).addButton(b => b.setButtonText('Upload (PC → iCloud)').onClick(() => { this.close(); this.plugin.preview('upload'); })).addButton(b => b.setButtonText('Download (iCloud → PC)').onClick(() => { this.close(); this.plugin.preview('download'); }));
+    new Setting(this.contentEl).addButton(b => b.setButtonText('Path Settings').onClick(() => { this.close(); this.app.setting.open(); this.app.setting.openTabById(this.plugin.manifest.id); }));
   }
   onClose() { this.contentEl.empty(); }
 }
@@ -206,11 +206,11 @@ module.exports = class ManualBridge extends Plugin {
     this.busy = false;
     this.previewOpen = false;
     this.addSettingTab(new BridgeSettings(this.app, this));
-    this.addRibbonIcon('refresh-cw', 'Sync hai chiều với iCloud', () => new BridgePanel(this.app, this).open());
-    this.addCommand({ id: 'open-panel', name: 'Mở bảng đồng bộ', callback: () => new BridgePanel(this.app, this).open() });
-    this.addCommand({ id: 'upload', name: 'Tải lên (PC → iCloud)', callback: () => this.preview('upload') });
-    this.addCommand({ id: 'download', name: 'Tải xuống (iCloud → PC)', callback: () => this.preview('download') });
-    this.addCommand({ id: 'sync', name: 'Sync hai chiều (bản sửa mới nhất)', callback: () => this.preview() });
+    this.addRibbonIcon('refresh-cw', 'Sync with iCloud', () => new BridgePanel(this.app, this).open());
+    this.addCommand({ id: 'open-panel', name: 'Open Sync Panel', callback: () => new BridgePanel(this.app, this).open() });
+    this.addCommand({ id: 'upload', name: 'Upload (PC → iCloud)', callback: () => this.preview('upload') });
+    this.addCommand({ id: 'download', name: 'Download (iCloud → PC)', callback: () => this.preview('download') });
+    this.addCommand({ id: 'sync', name: 'Two-way Sync (keep newer files)', callback: () => this.preview() });
   }
   vaultPath() {
     if (typeof this.app.vault.adapter.getBasePath !== 'function') throw new Error('Chỉ hỗ trợ Obsidian desktop.');
@@ -253,7 +253,7 @@ module.exports = class ManualBridge extends Plugin {
     try {
       await fs.mkdir(this.backupPath(), { recursive: true });
       const result = await executePlan(plan, this.backupPath());
-      const label = direction === 'upload' ? 'Tải lên PC → iCloud' : direction === 'download' ? 'Tải xuống iCloud → PC' : 'Sync hai chiều';
+      const label = direction === 'upload' ? 'Upload PC → iCloud' : direction === 'download' ? 'Download iCloud → PC' : 'Two-way Sync';
       this.settings.lastRun = `${new Date().toLocaleString('vi-VN')} — ${label}: ${result.count} file; bỏ qua ${plan.conflicts.length} xung đột. Sao lưu: ${result.backupPath}`;
       await this.saveSettings();
       new Notice(`Đã ${label}: ${result.count} file giữa hai thư mục; bỏ qua ${plan.conflicts.length} xung đột. Đợi ứng dụng iCloud truyền dữ liệu qua mạng.`, 15000);
@@ -268,12 +268,12 @@ class BridgeSettings extends PluginSettingTab {
     containerEl.empty();
     containerEl.createEl('h2', { text: 'Manual iCloud Bridge' });
     containerEl.createEl('p', { text: 'Mở vault làm việc ngoài iCloud. Chọn đúng thư mục vault iCloud đã tạo trên iPhone/iPad (thư mục chứa các file .md), không chọn toàn bộ iCloud Drive.' });
-    new Setting(containerEl).setName('Thư mục vault trên iCloud').setDesc('Dán đường dẫn đầy đủ hoặc bấm Chọn thư mục. Plugin so sánh hai chiều với thư mục này.').addText(t => t.setPlaceholder('C:\\Users\\…\\iCloudDrive\\Obsidian\\Overall').setValue(this.plugin.settings.cloudPath).onChange(async value => { this.plugin.settings.cloudPath = value; await this.plugin.saveSettings(); })).addButton(b => b.setButtonText('Chọn thư mục').onClick(async () => {
+    new Setting(containerEl).setName('iCloud Vault Folder').setDesc('Dán đường dẫn đầy đủ hoặc bấm Choose Folder. Plugin so sánh hai chiều với thư mục này.').addText(t => t.setPlaceholder('C:\\Users\\…\\iCloudDrive\\Obsidian\\Overall').setValue(this.plugin.settings.cloudPath).onChange(async value => { this.plugin.settings.cloudPath = value; await this.plugin.saveSettings(); })).addButton(b => b.setButtonText('Choose Folder').onClick(async () => {
       try { const selected = await pickFolder(); if (selected) { this.plugin.settings.cloudPath = selected; await this.plugin.saveSettings(); this.display(); } } catch (e) { new Notice('Không mở được hộp chọn. Hãy dán đường dẫn vào ô: ' + e.message); }
     }));
     containerEl.createEl('p', { text: 'Sao lưu file bị ghi đè: ' + this.plugin.backupPath() });
     containerEl.createEl('p', { text: 'Đồng bộ ghi chú, Canvas và tệp đính kèm. Bỏ qua cấu hình .obsidian, .git, .trash. Các bản trùng có sẵn được giữ nguyên; plugin không tự gộp.' });
-    new Setting(containerEl).setName('Mở bảng thao tác').addButton(b => b.setButtonText('Mở bảng đồng bộ').onClick(() => new BridgePanel(this.app, this.plugin).open()));
+    new Setting(containerEl).setName('Sync Panel').addButton(b => b.setButtonText('Open Sync Panel').onClick(() => new BridgePanel(this.app, this.plugin).open()));
     if (this.plugin.settings.lastRun) containerEl.createEl('p', { text: 'Lần gần nhất: ' + this.plugin.settings.lastRun });
   }
 }

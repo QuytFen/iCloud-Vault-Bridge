@@ -1,6 +1,6 @@
 MANUAL ICLOUD BRIDGE — 1.2.0 — SYNC HAI CHIỀU
 
-Có đủ 3 nút: Sync hai chiều, Tải lên (PC → iCloud), Tải xuống (iCloud → PC).
+Có đủ 3 nút: Two-way Sync, Upload (PC → iCloud), Download (iCloud → PC).
 Tải lên / Tải xuống chép một chiều: nguồn thắng kể cả khi bản đích mới hơn.
 Có xem trước và sao lưu trước khi ghi đè; giữ nguyên file chỉ có ở đích.
 Hai lệnh Tải lên / Tải xuống cũng có trong Ctrl+P.
@@ -11,8 +11,8 @@ CẬP NHẬT TỪ BẢN CŨ
    [vault PC]\.obsidian\plugins\manual-icloud-bridge
    Chọn thay thế file cũ. Giữ nguyên data.json để giữ đường dẫn đã chọn.
 3. Khởi động lại Obsidian, bật plugin.
-4. Ctrl+P > Manual iCloud Bridge: Sync hai chiều (bản sửa mới nhất).
-   Hoặc mở bảng đồng bộ, bấm Sync hai chiều.
+4. Ctrl+P > Manual iCloud Bridge: Two-way Sync (keep newer files).
+   Hoặc mở bảng đồng bộ, bấm Two-way Sync.
 
 CÀI MỚI
 Giữ vault làm việc NGOÀI iCloud. Copy thư mục manual-icloud-bridge
@@ -31,7 +31,7 @@ QUY TẮC SYNC
 - Khác nội dung nhưng thời gian bằng nhau (chênh dưới 1ms): bỏ qua và báo
   xung đột. Không tự chọn ngẫu nhiên và không tạo thêm bản trùng.
 - Giữ thời gian sửa gốc sau khi chép.
-- Có danh sách xem trước, bấm Sao lưu và thực hiện mới chạy.
+- Có danh sách xem trước, bấm Back Up and Run mới chạy.
 - Bỏ qua .obsidian, thư mục cấu hình tùy chỉnh, .git và .trash.
 - Chép các file còn lại gồm ghi chú, ảnh, Canvas, PDF và tệp đính kèm.
 - Không xóa file. Nếu xóa một bên, file còn ở bên kia sẽ được chép lại.
