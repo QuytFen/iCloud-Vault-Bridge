@@ -1,0 +1,64 @@
+MANUAL ICLOUD BRIDGE — 1.2.0 — SYNC HAI CHIỀU
+
+Có đủ 3 nút: Sync hai chiều, Tải lên (PC → iCloud), Tải xuống (iCloud → PC).
+Tải lên / Tải xuống chép một chiều: nguồn thắng kể cả khi bản đích mới hơn.
+Có xem trước và sao lưu trước khi ghi đè; giữ nguyên file chỉ có ở đích.
+Hai lệnh Tải lên / Tải xuống cũng có trong Ctrl+P.
+
+CẬP NHẬT TỪ BẢN CŨ
+1. Tắt plugin trong Settings > Community plugins.
+2. Giải nén bản 1.2.0, chép main.js, manifest.json, styles.css vào:
+   [vault PC]\.obsidian\plugins\manual-icloud-bridge
+   Chọn thay thế file cũ. Giữ nguyên data.json để giữ đường dẫn đã chọn.
+3. Khởi động lại Obsidian, bật plugin.
+4. Ctrl+P > Manual iCloud Bridge: Sync hai chiều (bản sửa mới nhất).
+   Hoặc mở bảng đồng bộ, bấm Sync hai chiều.
+
+CÀI MỚI
+Giữ vault làm việc NGOÀI iCloud. Copy thư mục manual-icloud-bridge
+vào .obsidian\plugins của vault PC, khởi động lại Obsidian và bật plugin
+trong Community plugins. Trong cài đặt plugin, chọn thư mục VAULT trong
+iCloud Drive\Obsidian (thư mục chứa .md), không chọn toàn bộ iCloud Drive.
+Trong Explorer chọn Always keep on this device và đợi tải đủ file.
+
+QUY TẮC SYNC
+- File cùng đường dẫn, khác nội dung: lấy bản có thời gian sửa cuối mới hơn.
+  Thời gian này là Date modified của file trên máy, không phải lịch sử sửa
+  trên máy chủ. Nếu ứng dụng/cloud thay đổi metadata hoặc đồng hồ thiết bị
+  sai thì kết quả lựa chọn cũng có thể sai; hãy xem trước danh sách.
+- File chỉ có một bên: chép sang bên còn lại.
+- Cùng nội dung: không ghi lại dù thời gian khác nhau.
+- Khác nội dung nhưng thời gian bằng nhau (chênh dưới 1ms): bỏ qua và báo
+  xung đột. Không tự chọn ngẫu nhiên và không tạo thêm bản trùng.
+- Giữ thời gian sửa gốc sau khi chép.
+- Có danh sách xem trước, bấm Sao lưu và thực hiện mới chạy.
+- Bỏ qua .obsidian, thư mục cấu hình tùy chỉnh, .git và .trash.
+- Chép các file còn lại gồm ghi chú, ảnh, Canvas, PDF và tệp đính kèm.
+- Không xóa file. Nếu xóa một bên, file còn ở bên kia sẽ được chép lại.
+  Đổi tên được xem là thêm tên mới; tên cũ không tự bị xóa.
+- Không gộp nội dung hai bản đều được sửa. Bản có thời gian mới hơn thắng,
+  nội dung cũ nằm trong sao lưu.
+- Các file đuôi 1, 2, 3 có sẵn được coi là file riêng, không tự gộp.
+
+SAO LƯU
+%USERPROFILE%\Documents\Manual-iCloud-Bridge-Backups
+Mỗi lần chạy có thư mục riêng và report.json:
+- original\upload\... là bản iCloud cũ trước khi PC ghi đè.
+- original\download\... là bản PC cũ trước khi iCloud ghi đè.
+Đóng Obsidian và copy file cần khôi phục về đúng vault tương ứng.
+Giữ một bản hiện tại trước khi khôi phục. Bản sao lưu không tự dọn.
+Nếu lỗi giữa chừng, file đã chép vẫn được giữ; xem report.json để biết.
+
+CÁCH DÙNG
+Đóng Obsidian trên iPhone/iPad, đợi iCloud tải thay đổi xuống PC.
+Bấm Sync, xem chiều thay đổi từng file rồi xác nhận.
+Khi hoàn thành, đợi iCloud tải lên xong mới viết trên thiết bị khác.
+Không sửa hai thiết bị cùng lúc. Thử với một note trước khi dùng thật.
+
+GIỚI HẠN
+Plugin chỉ chạy trên Windows desktop và chỉ so sánh hai thư mục trên máy.
+Nó không đăng nhập Apple, không gọi iCloud API và không xác nhận đã lên cloud.
+Ứng dụng iCloud vẫn phụ trách truyền qua mạng. Lỗi dịch vụ iCloud vẫn có thể
+xảy ra. Giữ vault PC ngoài iCloud và dùng một cơ chế đồng bộ cho mỗi vault.
+Nếu nguồn/đích đổi nội dung hoặc thời gian sau khi xem trước, plugin dừng.
+main.js đã chứa mã chạy đầy đủ; sync-engine.js là mã nguồn tham khảo.

@@ -1,0 +1,9 @@
+{
+  "id": "manual-icloud-bridge",
+  "name": "Manual iCloud Bridge",
+  "version": "1.2.0",
+  "minAppVersion": "1.5.0",
+  "description": "Tải lên, tải xuống một chiều và Sync hai chiều theo thời gian sửa mới nhất giữa vault cục bộ và thư mục iCloud, có sao lưu.",
+  "author": "Local tools",
+  "isDesktopOnly": true
+}
