@@ -194,6 +194,7 @@ class BridgePanel extends Modal {
     this.contentEl.createEl('p', { text: 'Current vault: ' + this.plugin.vaultPath() });
     this.contentEl.createEl('p', { text: 'iCloud folder: ' + (this.plugin.settings.cloudPath || 'Not selected — open Path Settings below.') });
     this.contentEl.createEl('p', { text: 'Use Two-way Sync to update both folders and keep the newer version of each file. iCloud for Windows handles network uploads and downloads; this plugin cannot confirm server sync status.' });
+    this.contentEl.createEl('p', { text: this.plugin.settings.autoSync ? `Auto Sync: On — every ${this.plugin.settings.autoSyncSeconds} seconds. ${this.plugin.autoStatus}` : 'Auto Sync: Off — enable it in Path Settings.' });
     new Setting(this.contentEl).addButton(b => b.setButtonText('Two-way Sync').setCta().onClick(() => { this.close(); this.plugin.preview(); }));
     new Setting(this.contentEl).addButton(b => b.setButtonText('Upload (PC → iCloud)').onClick(() => { this.close(); this.plugin.preview('upload'); })).addButton(b => b.setButtonText('Download (iCloud → PC)').onClick(() => { this.close(); this.plugin.preview('download'); }));
     new Setting(this.contentEl).addButton(b => b.setButtonText('Path Settings').onClick(() => { this.close(); this.app.setting.open(); this.app.setting.openTabById(this.plugin.manifest.id); }));
@@ -202,7 +203,21 @@ class BridgePanel extends Modal {
 }
 module.exports = class ManualBridge extends Plugin {
   async onload() {
-    this.settings = Object.assign({ cloudPath: '', lastRun: '' }, await this.loadData());
+    this.settings = Object.assign({ cloudPath: '', lastRun: '', autoSync: false, autoSyncSeconds: 60 }, await this.loadData());
+    this.settings.autoSyncSeconds = [30, 60, 120, 300].includes(this.settings.autoSyncSeconds) ? this.settings.autoSyncSeconds : 60;
+    this.unloaded = false;
+    this.lastEditorChange = 0;
+    this.editorRevision = 0;
+    this.autoWarning = '';
+    this.autoStatus = 'Waiting for the next check.';
+    this.resetAutoSchedule();
+    this.registerEvent(this.app.workspace.on('editor-change', () => {
+      this.lastEditorChange = Date.now();
+      this.editorRevision++;
+    }));
+    this.registerInterval(window.setInterval(() => {
+      if (this.settings.autoSync && Date.now() >= this.nextAutoSyncAt) void this.autoSync();
+    }, 5000));
     this.busy = false;
     this.previewOpen = false;
     this.addSettingTab(new BridgeSettings(this.app, this));
@@ -211,6 +226,46 @@ module.exports = class ManualBridge extends Plugin {
     this.addCommand({ id: 'upload', name: 'Upload (PC → iCloud)', callback: () => this.preview('upload') });
     this.addCommand({ id: 'download', name: 'Download (iCloud → PC)', callback: () => this.preview('download') });
     this.addCommand({ id: 'sync', name: 'Two-way Sync (keep newer files)', callback: () => this.preview() });
+  }
+  onunload() { this.unloaded = true; }
+  resetAutoSchedule() { this.nextAutoSyncAt = Date.now() + this.settings.autoSyncSeconds * 1000; }
+  async flushEditor() {
+    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (view?.file && view.getMode() === 'source') {
+      const data = view.getViewData();
+      if (await this.app.vault.read(view.file) !== data) await this.app.vault.modify(view.file, data);
+    }
+  }
+  async autoSync() {
+    if (this.unloaded || !this.settings.autoSync || this.busy || this.previewOpen) return;
+    // Defer while the user is typing; retry on the next timer tick.
+    if (Date.now() - this.lastEditorChange < 10000) return;
+    this.resetAutoSchedule();
+    if (process.platform !== 'win32') return;
+    this.busy = true;
+    try {
+      if (!this.settings.cloudPath.trim()) throw new Error('Select your iCloud vault folder in the plugin settings first.');
+      await this.flushEditor();
+      const revision = this.editorRevision;
+      const cloud = this.settings.cloudPath.trim();
+      const plan = await makeSyncPlan(this.vaultPath(), cloud, ['.obsidian', '.git', '.trash', this.app.vault.configDir]);
+      if (this.unloaded || !this.settings.autoSync || this.settings.cloudPath.trim() !== cloud || revision !== this.editorRevision) return;
+      let result = { count: 0, backupPath: '' };
+      if (plan.actions.length) {
+        await fs.mkdir(this.backupPath(), { recursive: true });
+        result = await executePlan(plan, this.backupPath());
+        this.settings.lastRun = `${new Date().toLocaleString('en-US')} — Auto Sync: ${result.count} file(s); skipped ${plan.conflicts.length} conflict(s). Backups: ${result.backupPath}`;
+        await this.saveSettings();
+      }
+      this.autoStatus = `${new Date().toLocaleTimeString('en-US')} — ${result.count} file(s) copied; ${plan.conflicts.length} conflict(s) skipped.`;
+      const warning = plan.conflicts.length ? 'conflicts:' + [...plan.conflicts].sort().join('|') : '';
+      if (warning && warning !== this.autoWarning) new Notice(`Auto Sync skipped ${plan.conflicts.length} conflicting file(s) with equal timestamps. Run Two-way Sync to review the preview.`, 15000);
+      this.autoWarning = warning;
+    } catch (e) {
+      this.autoStatus = 'Auto Sync stopped: ' + e.message;
+      if (this.autoWarning !== this.autoStatus) new Notice(this.autoStatus, 15000);
+      this.autoWarning = this.autoStatus;
+    } finally { this.busy = false; }
   }
   vaultPath() {
     if (typeof this.app.vault.adapter.getBasePath !== 'function') throw new Error('Only Obsidian desktop is supported.');
@@ -226,11 +281,7 @@ module.exports = class ManualBridge extends Plugin {
     try {
       if (!this.settings.cloudPath.trim()) throw new Error('Select your iCloud vault folder in the plugin settings first.');
       // Flush the visible editor before hashing or receiving files.
-      const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-      if (view?.file && view.getMode() === 'source') {
-        const data = view.getViewData();
-        if (await this.app.vault.read(view.file) !== data) await this.app.vault.modify(view.file, data);
-      }
+      await this.flushEditor();
       const local = this.vaultPath();
       const cloud = this.settings.cloudPath.trim();
       const excludes = ['.obsidian', '.git', '.trash', this.app.vault.configDir];
@@ -271,6 +322,19 @@ class BridgeSettings extends PluginSettingTab {
     new Setting(containerEl).setName('iCloud Vault Folder').setDesc('Paste the full path or click Choose Folder. The plugin syncs your local vault with this folder.').addText(t => t.setPlaceholder('C:\\Users\\…\\iCloudDrive\\Obsidian\\Overall').setValue(this.plugin.settings.cloudPath).onChange(async value => { this.plugin.settings.cloudPath = value; await this.plugin.saveSettings(); })).addButton(b => b.setButtonText('Choose Folder').onClick(async () => {
       try { const selected = await pickFolder(); if (selected) { this.plugin.settings.cloudPath = selected; await this.plugin.saveSettings(); this.display(); } } catch (e) { new Notice('Could not open the folder picker. Paste the folder path into the field instead: ' + e.message); }
     }));
+    new Setting(containerEl).setName('Auto Sync').setDesc('Automatically run two-way sync while Obsidian is open. Newer files overwrite older versions after backup, without a preview. Equal-timestamp conflicts are skipped. iCloud for Windows must be running.').addToggle(t => t.setValue(this.plugin.settings.autoSync).onChange(async enabled => {
+      this.plugin.settings.autoSync = enabled;
+      this.plugin.autoWarning = '';
+      this.plugin.resetAutoSchedule();
+      await this.plugin.saveSettings();
+      this.display();
+    }));
+    new Setting(containerEl).setName('Auto Sync interval').setDesc('Checks pause while you type and resume after at least 10 seconds without editor changes. No sync runs while a manual preview or copy is active.').addDropdown(d => d.addOptions({ '30': '30 seconds', '60': '1 minute', '120': '2 minutes', '300': '5 minutes' }).setValue(String(this.plugin.settings.autoSyncSeconds)).onChange(async value => {
+      this.plugin.settings.autoSyncSeconds = Number(value);
+      this.plugin.resetAutoSchedule();
+      await this.plugin.saveSettings();
+    }));
+    if (this.plugin.settings.autoSync) containerEl.createEl('p', { text: 'Auto Sync status: ' + this.plugin.autoStatus });
     containerEl.createEl('p', { text: 'Backups of overwritten files: ' + this.plugin.backupPath() });
     containerEl.createEl('p', { text: 'Syncs notes, Canvas files, and attachments. Excludes vault configuration folders, .git, and .trash. Existing duplicates are kept; files are not automatically merged.' });
     new Setting(containerEl).setName('Sync Panel').addButton(b => b.setButtonText('Open Sync Panel').onClick(() => new BridgePanel(this.app, this.plugin).open()));

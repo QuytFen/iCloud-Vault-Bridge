@@ -1,8 +1,8 @@
 # Manual iCloud Bridge
 
-An Obsidian plugin for manually syncing a local Windows vault with a vault in iCloud Drive, so you can move your notes between your laptop, iPhone, and iPad.
+An Obsidian plugin for manual or automatic syncing of a local Windows vault with a vault in iCloud Drive, so you can move your notes between your laptop, iPhone, and iPad.
 
-**Version:** 1.2.0 · **Platform:** Windows desktop · **Obsidian:** 1.5.0 or later
+**Version:** 1.3.0 · **Platform:** Windows desktop · **Obsidian:** 1.5.0 or later
 
 ## Requirements
 
@@ -24,7 +24,8 @@ English buttons, settings, previews, and plugin notifications.
 | **Upload (PC → iCloud)** | Copies files from your local vault to the iCloud vault folder. |
 | **Download (iCloud → PC)** | Copies files from the iCloud vault folder to your local vault. |
 
-- Shows a preview before copying files.
+- Shows a preview before manual sync operations.
+- Optional **Auto Sync** checks both folders in the background while Obsidian is open.
 - Backs up existing destination files before overwriting them.
 - Supports notes, Canvas files, images, PDFs, and other attachments.
 - Skips identical files and preserves modification times when copying.
@@ -76,6 +77,20 @@ Use the actual iCloud Drive location shown on your laptop.
 
 Try a single test note first. Avoid editing the vault on multiple devices at the same time.
 
+## Auto Sync
+
+Auto Sync is **off by default**. To enable it:
+
+1. Configure your **iCloud Vault Folder** in the plugin settings.
+2. Turn on **Auto Sync**.
+3. Select an **Auto Sync interval**: 30 seconds, 1 minute (default), 2 minutes, or 5 minutes.
+
+The first check runs after the selected interval. Auto Sync uses the same two-way comparison and backups as manual sync, but runs **without a preview or confirmation**. It keeps the newer version of each file, copies files found on only one side, and skips conflicts with equal timestamps. Upload and Download remain manual actions.
+
+Checks wait until at least 10 seconds after the last editor change and do not run during a manual preview or another sync. If editing resumes during the comparison, that automatic pass is deferred. The sync panel and plugin settings show the latest automatic check status when opened. Successful background runs are quiet; new errors or equal-timestamp conflicts show a notification.
+
+Auto Sync requires **Obsidian and iCloud for Windows to remain running**. It does not run when Obsidian is closed or the laptop is asleep, and it cannot confirm that iCloud has finished transferring files. Avoid editing on multiple devices simultaneously, and wait for iCloud to finish before switching devices.
+
 ## Sync behavior and limitations
 
 - **Two-way sync uses file modification times**, not server history. Incorrect device clocks or changed file metadata can affect which version wins.
@@ -112,6 +127,6 @@ To restore a file, close Obsidian, keep a copy of the current version, and copy 
 - `manifest.json` — Plugin metadata.
 - `styles.css` — Preview styling.
 - `sync-engine.js` — Sync engine source for reference; already bundled in `main.js`.
-- `HUONG-DAN.txt` — Vietnamese usage guide.
+- `GUIDE.txt` — English installation and usage guide.
 
 Place this `README.md` at the root of your GitHub repository to display it below the repository's file list.

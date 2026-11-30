@@ -1,0 +1,123 @@
+MANUAL ICLOUD BRIDGE - 1.3.0
+USER GUIDE
+
+REQUIREMENTS
+- Windows desktop with Obsidian 1.5.0 or later.
+- Install iCloud for Windows on your laptop, sign in, and enable iCloud Drive.
+- Use the same Apple Account on your laptop, iPhone, and iPad.
+- Create or open an Obsidian vault stored in iCloud Drive on your iPhone/iPad.
+- Keep your working Windows vault OUTSIDE iCloud Drive.
+- In File Explorer, select Always keep on this device for the iCloud vault
+  folder and wait until all files have finished downloading.
+
+The plugin runs on Windows only. No plugin installation is needed on iPhone
+or iPad. iCloud for Windows handles file transfers over the network.
+
+INSTALL IN OBSIDIAN
+1. Close Obsidian and extract the release ZIP.
+2. Copy the manual-icloud-bridge folder into your local vault's plugin folder:
+   <local-vault>\.obsidian\plugins\manual-icloud-bridge
+3. Make sure main.js, manifest.json, and styles.css are directly inside that
+   folder. Do not nest a second manual-icloud-bridge folder inside it.
+4. Open Obsidian > Settings > Community plugins. Enable community plugins
+   if needed, then enable Manual iCloud Bridge.
+5. Open the plugin settings. Under iCloud Vault Folder, click Choose Folder
+   or paste the full path to the matching vault folder in iCloud Drive.
+   Choose the folder containing your notes, not the entire iCloud Drive.
+
+MANUAL ACTIONS
+- Two-way Sync: copies the newer version of each file between both folders.
+- Upload (PC -> iCloud): copies your local vault files to the iCloud folder.
+- Download (iCloud -> PC): copies iCloud folder files to your local vault.
+
+Upload and Download use the chosen source as the winner, even when the
+existing destination file is newer. Destination-only files are kept.
+
+1. Close Obsidian on your iPhone/iPad and wait for iCloud for Windows to
+   finish downloading changes.
+2. Click the plugin's sync ribbon icon, or press Ctrl+P and search for
+   Manual iCloud Bridge. Select Open Sync Panel or an action directly.
+3. Choose Two-way Sync, Upload (PC -> iCloud), or Download (iCloud -> PC).
+   The actual buttons use an arrow symbol instead of ->.
+4. Review the preview and copy directions. Click Back Up and Run to proceed,
+   or Cancel to close the preview without copying files.
+5. Wait for iCloud for Windows to finish uploading before opening the vault
+   on your iPhone/iPad.
+
+AUTO SYNC
+Auto Sync is OFF by default.
+1. Configure iCloud Vault Folder in the plugin settings.
+2. Turn on Auto Sync.
+3. Choose an Auto Sync interval: 30 seconds, 1 minute (default), 2 minutes,
+   or 5 minutes. The first check runs after the selected interval.
+
+Auto Sync uses two-way comparison and backs up overwritten files, but runs
+WITHOUT a preview or confirmation. Upload and Download remain manual.
+Checks wait until at least 10 seconds after the last editor change and do
+not overlap a manual preview or another sync. If editing resumes during
+comparison, that automatic pass is deferred.
+
+Successful background runs are quiet. New errors or equal-timestamp
+conflicts show a notification. Open the sync panel or plugin settings to
+see the latest automatic check status.
+
+Obsidian and iCloud for Windows must remain running. Auto Sync does not run
+when Obsidian is closed or your laptop is asleep. Avoid editing on multiple
+devices at the same time. Wait for iCloud to finish before switching devices.
+
+SYNC RULES
+- For matching paths with different content, Two-way Sync and Auto Sync
+  copy the version with the newer file modification time.
+- Modification time is local file metadata, not server revision history.
+  Incorrect clocks or metadata changes can affect which version wins.
+- A file found on only one side is copied to the other during two-way sync.
+- Identical content is not rewritten, even if timestamps differ.
+- Different content with equal timestamps (less than 1 ms apart) is skipped
+  and reported as a conflict during two-way sync.
+- File modification times are preserved when copying.
+- Manual actions require confirmation in the preview; Auto Sync does not.
+- Existing destination files are backed up before being overwritten.
+- Vault configuration folders (.obsidian or a custom config folder), .git,
+  and .trash are excluded.
+- Notes, Canvas files, images, PDFs, and other attachments are supported.
+- Files are not deleted. A file deleted on one side may be copied back from
+  the other during two-way sync.
+- A rename is treated as a new path; the old path is not automatically removed.
+- File contents are not merged. The older overwritten version is backed up.
+- Existing numbered duplicates are treated as separate files, not combined.
+- Use one sync method per vault to avoid competing changes.
+
+BACKUPS AND RESTORE
+Backups are stored in a separate folder for each run under:
+%USERPROFILE%\Documents\Manual-iCloud-Bridge-Backups
+
+Each run includes report.json. For Two-way Sync and Auto Sync:
+- original\upload\... contains the previous iCloud copy.
+- original\download\... contains the previous local copy.
+For one-way Upload or Download, previous destination files are stored under
+original\... with their relative paths preserved.
+
+To restore, close Obsidian, keep a copy of the current file, and copy the
+backup to the correct path in the appropriate vault. Backups are not cleaned
+up automatically. If a run fails partway through, files already copied stay
+in place; check report.json for details.
+
+UPDATE AN EXISTING INSTALLATION
+1. Disable the plugin or close Obsidian.
+2. Extract the new release and replace main.js, manifest.json, and styles.css
+   in the existing plugin folder.
+3. KEEP data.json to preserve your configured path and settings.
+4. Restart Obsidian and enable the plugin if needed.
+
+LIMITATIONS
+The plugin compares and copies files between two folders on your laptop.
+It does not sign in to Apple, call the iCloud API, or confirm server sync
+status. A successful copy does not mean your iPhone/iPad has received it;
+wait for iCloud for Windows to finish transferring files.
+
+If file content changes after comparison, the plugin checks for changes
+before copying and stops when it detects a mismatch. It also checks changes
+to modification times recorded by two-way sync. Try a single test note first.
+
+main.js contains the complete runnable plugin. sync-engine.js is reference
+source already bundled in main.js. See README.md for the project overview.
