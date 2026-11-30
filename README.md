@@ -16,6 +16,8 @@ The plugin runs on Windows only. You do not need to install it on your iPhone or
 
 ## Features
 
+English buttons, settings, previews, and plugin notifications.
+
 | Action | What it does |
 | --- | --- |
 | **Two-way Sync** | Compares both folders and copies the version with the newer modification time. Files present on only one side are copied to the other. |

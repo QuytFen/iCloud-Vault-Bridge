@@ -17,8 +17,8 @@ function inside(parent, child) {
 async function roots(source, target) {
   const a = await fs.realpath(source);
   const b = await fs.realpath(target);
-  if (!(await fs.stat(a)).isDirectory() || !(await fs.stat(b)).isDirectory()) throw new Error('Hãy chọn thư mục, không chọn file.');
-  if (inside(a, b) || inside(b, a)) throw new Error('Hai thư mục phải khác nhau và không được nằm bên trong nhau. Hãy làm việc ở vault ngoài iCloud.');
+  if (!(await fs.stat(a)).isDirectory() || !(await fs.stat(b)).isDirectory()) throw new Error('Select a folder, not a file.');
+  if (inside(a, b) || inside(b, a)) throw new Error('The folders must be different and must not be nested inside each other. Keep your working vault outside iCloud Drive.');
   return [a, b];
 }
 async function scan(root, excludes = DEFAULT_EXCLUDES) {
@@ -28,18 +28,18 @@ async function scan(root, excludes = DEFAULT_EXCLUDES) {
     for (const item of await fs.readdir(dir, { withFileTypes: true })) {
       const rel = prefix ? prefix + '/' + item.name : item.name;
       if (excluded.has(rel.toLowerCase())) continue;
-      if (item.name.endsWith('.icloud')) throw new Error('Có file iCloud chưa tải về: ' + rel + '. Hãy tải thư mục về máy đầy đủ rồi thử lại.');
-      if (item.isSymbolicLink()) throw new Error('Không đồng bộ liên kết thư mục/file: ' + rel);
+      if (item.name.endsWith('.icloud')) throw new Error('An iCloud file has not been downloaded: ' + rel + '. Download the entire folder to your laptop, then try again.');
+      if (item.isSymbolicLink()) throw new Error('Cannot sync symbolic links: ' + rel);
       const absolute = path.join(dir, item.name);
       if (item.isDirectory()) await walk(absolute, rel);
       else if (item.isFile()) {
         const before = await fs.stat(absolute);
         const hash = await digest(absolute);
         const after = await fs.stat(absolute);
-        if (before.mtimeMs !== after.mtimeMs || before.size !== after.size) throw new Error('File đang được sửa: ' + rel + '. Hãy thử lại.');
+        if (before.mtimeMs !== after.mtimeMs || before.size !== after.size) throw new Error('File is being edited: ' + rel + '. Please try again.');
         result.set(rel, { hash, size: after.size, mtimeMs: after.mtimeMs });
       }
-      else throw new Error('Loại file không được hỗ trợ: ' + rel);
+      else throw new Error('Unsupported file type: ' + rel);
     }
   }
   await walk(root);
@@ -60,13 +60,13 @@ async function makePlan(source, target, excludes = DEFAULT_EXCLUDES) {
 }
 async function currentHash(root, rel) {
   const file = path.resolve(root, ...rel.split('/'));
-  if (!inside(root, file)) throw new Error('Đường dẫn file không hợp lệ.');
+  if (!inside(root, file)) throw new Error('Invalid file path.');
   // Check every existing component so a directory cannot be swapped for a junction.
   let part = root;
   for (const segment of rel.split('/')) {
     part = path.join(part, segment);
     try {
-      if ((await fs.lstat(part)).isSymbolicLink()) throw new Error('Phát hiện liên kết: ' + rel);
+      if ((await fs.lstat(part)).isSymbolicLink()) throw new Error('Symbolic link detected: ' + rel);
     } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
   }
   try { return await digest(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
@@ -94,18 +94,18 @@ function actionPlan(plan, action) {
 async function check(plan, action) {
   plan = actionPlan(plan, action);
   if (await currentHash(plan.source, action.rel) !== action.sourceHash || await currentHash(plan.target, action.rel) !== action.targetHash) {
-    throw new Error('File đã thay đổi sau khi xem trước: ' + action.rel + '. Hãy xem trước lại.');
+    throw new Error('File changed after preview: ' + action.rel + '. Please generate a new preview.');
   }
   if (action.sourceMtime !== undefined) {
     const from = await fs.stat(path.join(plan.source, ...action.rel.split('/')));
     const to = action.targetMtime === null ? null : await fs.stat(path.join(plan.target, ...action.rel.split('/')));
-    if (Math.abs(from.mtimeMs - action.sourceMtime) >= 1 || (to && Math.abs(to.mtimeMs - action.targetMtime) >= 1)) throw new Error('Thời gian sửa đã đổi: ' + action.rel + '. Hãy xem trước lại.');
+    if (Math.abs(from.mtimeMs - action.sourceMtime) >= 1 || (to && Math.abs(to.mtimeMs - action.targetMtime) >= 1)) throw new Error('Modification time changed: ' + action.rel + '. Please generate a new preview.');
   }
 }
 async function executePlan(plan, backupBase) {
   const [a, b] = await roots(plan.source, plan.target);
   const backupReal = await fs.realpath(backupBase);
-  if (inside(a, backupReal) || inside(b, backupReal)) throw new Error('Thư mục sao lưu phải nằm ngoài cả hai thư mục đồng bộ.');
+  if (inside(a, backupReal) || inside(b, backupReal)) throw new Error('The backup folder must be outside both sync folders.');
   for (const action of plan.actions) await check(plan, action);
   const run = path.join(backupReal, new Date().toISOString().replaceAll(':', '-') + '-' + crypto.randomUUID().slice(0, 8));
   await fs.mkdir(run, { recursive: true });
@@ -124,7 +124,7 @@ async function executePlan(plan, backupBase) {
         const backup = path.join(run, 'original', ...label.split('/'));
         await fs.mkdir(path.dirname(backup), { recursive: true });
         await fs.copyFile(dest, backup);
-        if (await digest(backup) !== action.targetHash) throw new Error('File đích thay đổi trong khi sao lưu: ' + action.rel);
+        if (await digest(backup) !== action.targetHash) throw new Error('Destination file changed during backup: ' + action.rel);
         report.backups.push(label);
         await log();
       }
@@ -132,7 +132,7 @@ async function executePlan(plan, backupBase) {
       const temp = path.join(path.dirname(dest), '.manual-bridge-' + crypto.randomUUID() + '.tmp');
       try {
         await fs.copyFile(src, temp);
-        if (await digest(temp) !== action.sourceHash) throw new Error('File nguồn thay đổi khi đang chép: ' + action.rel);
+        if (await digest(temp) !== action.sourceHash) throw new Error('Source file changed while copying: ' + action.rel);
         await fs.utimes(temp, sourceStat.atime, sourceStat.mtime);
         await check(plan, action);
         await fs.rename(temp, dest);
@@ -144,7 +144,7 @@ async function executePlan(plan, backupBase) {
   } catch (e) {
     report.error = e.message;
     await log();
-    throw new Error(e.message + '\nĐã chép ' + report.completed.length + ' file. Báo cáo và sao lưu: ' + run);
+    throw new Error(e.message + '\nCopied ' + report.completed.length + ' file(s). Report and backups: ' + run);
   }
 }
 module.exports = { makePlan, makeSyncPlan, executePlan, scan };

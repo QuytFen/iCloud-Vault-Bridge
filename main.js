@@ -25,8 +25,8 @@ function inside(parent, child) {
 async function roots(source, target) {
   const a = await fs.realpath(source);
   const b = await fs.realpath(target);
-  if (!(await fs.stat(a)).isDirectory() || !(await fs.stat(b)).isDirectory()) throw new Error('Hãy chọn thư mục, không chọn file.');
-  if (inside(a, b) || inside(b, a)) throw new Error('Hai thư mục phải khác nhau và không được nằm bên trong nhau. Hãy làm việc ở vault ngoài iCloud.');
+  if (!(await fs.stat(a)).isDirectory() || !(await fs.stat(b)).isDirectory()) throw new Error('Select a folder, not a file.');
+  if (inside(a, b) || inside(b, a)) throw new Error('The folders must be different and must not be nested inside each other. Keep your working vault outside iCloud Drive.');
   return [a, b];
 }
 async function scan(root, excludes = DEFAULT_EXCLUDES) {
@@ -36,18 +36,18 @@ async function scan(root, excludes = DEFAULT_EXCLUDES) {
     for (const item of await fs.readdir(dir, { withFileTypes: true })) {
       const rel = prefix ? prefix + '/' + item.name : item.name;
       if (excluded.has(rel.toLowerCase())) continue;
-      if (item.name.endsWith('.icloud')) throw new Error('Có file iCloud chưa tải về: ' + rel + '. Hãy tải thư mục về máy đầy đủ rồi thử lại.');
-      if (item.isSymbolicLink()) throw new Error('Không đồng bộ liên kết thư mục/file: ' + rel);
+      if (item.name.endsWith('.icloud')) throw new Error('An iCloud file has not been downloaded: ' + rel + '. Download the entire folder to your laptop, then try again.');
+      if (item.isSymbolicLink()) throw new Error('Cannot sync symbolic links: ' + rel);
       const absolute = path.join(dir, item.name);
       if (item.isDirectory()) await walk(absolute, rel);
       else if (item.isFile()) {
         const before = await fs.stat(absolute);
         const hash = await digest(absolute);
         const after = await fs.stat(absolute);
-        if (before.mtimeMs !== after.mtimeMs || before.size !== after.size) throw new Error('File đang được sửa: ' + rel + '. Hãy thử lại.');
+        if (before.mtimeMs !== after.mtimeMs || before.size !== after.size) throw new Error('File is being edited: ' + rel + '. Please try again.');
         result.set(rel, { hash, size: after.size, mtimeMs: after.mtimeMs });
       }
-      else throw new Error('Loại file không được hỗ trợ: ' + rel);
+      else throw new Error('Unsupported file type: ' + rel);
     }
   }
   await walk(root);
@@ -68,13 +68,13 @@ async function makePlan(source, target, excludes = DEFAULT_EXCLUDES) {
 }
 async function currentHash(root, rel) {
   const file = path.resolve(root, ...rel.split('/'));
-  if (!inside(root, file)) throw new Error('Đường dẫn file không hợp lệ.');
+  if (!inside(root, file)) throw new Error('Invalid file path.');
   // Check every existing component so a directory cannot be swapped for a junction.
   let part = root;
   for (const segment of rel.split('/')) {
     part = path.join(part, segment);
     try {
-      if ((await fs.lstat(part)).isSymbolicLink()) throw new Error('Phát hiện liên kết: ' + rel);
+      if ((await fs.lstat(part)).isSymbolicLink()) throw new Error('Symbolic link detected: ' + rel);
     } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
   }
   try { return await digest(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
@@ -102,18 +102,18 @@ function actionPlan(plan, action) {
 async function check(plan, action) {
   plan = actionPlan(plan, action);
   if (await currentHash(plan.source, action.rel) !== action.sourceHash || await currentHash(plan.target, action.rel) !== action.targetHash) {
-    throw new Error('File đã thay đổi sau khi xem trước: ' + action.rel + '. Hãy xem trước lại.');
+    throw new Error('File changed after preview: ' + action.rel + '. Please generate a new preview.');
   }
   if (action.sourceMtime !== undefined) {
     const from = await fs.stat(path.join(plan.source, ...action.rel.split('/')));
     const to = action.targetMtime === null ? null : await fs.stat(path.join(plan.target, ...action.rel.split('/')));
-    if (Math.abs(from.mtimeMs - action.sourceMtime) >= 1 || (to && Math.abs(to.mtimeMs - action.targetMtime) >= 1)) throw new Error('Thời gian sửa đã đổi: ' + action.rel + '. Hãy xem trước lại.');
+    if (Math.abs(from.mtimeMs - action.sourceMtime) >= 1 || (to && Math.abs(to.mtimeMs - action.targetMtime) >= 1)) throw new Error('Modification time changed: ' + action.rel + '. Please generate a new preview.');
   }
 }
 async function executePlan(plan, backupBase) {
   const [a, b] = await roots(plan.source, plan.target);
   const backupReal = await fs.realpath(backupBase);
-  if (inside(a, backupReal) || inside(b, backupReal)) throw new Error('Thư mục sao lưu phải nằm ngoài cả hai thư mục đồng bộ.');
+  if (inside(a, backupReal) || inside(b, backupReal)) throw new Error('The backup folder must be outside both sync folders.');
   for (const action of plan.actions) await check(plan, action);
   const run = path.join(backupReal, new Date().toISOString().replaceAll(':', '-') + '-' + crypto.randomUUID().slice(0, 8));
   await fs.mkdir(run, { recursive: true });
@@ -132,7 +132,7 @@ async function executePlan(plan, backupBase) {
         const backup = path.join(run, 'original', ...label.split('/'));
         await fs.mkdir(path.dirname(backup), { recursive: true });
         await fs.copyFile(dest, backup);
-        if (await digest(backup) !== action.targetHash) throw new Error('File đích thay đổi trong khi sao lưu: ' + action.rel);
+        if (await digest(backup) !== action.targetHash) throw new Error('Destination file changed during backup: ' + action.rel);
         report.backups.push(label);
         await log();
       }
@@ -140,7 +140,7 @@ async function executePlan(plan, backupBase) {
       const temp = path.join(path.dirname(dest), '.manual-bridge-' + crypto.randomUUID() + '.tmp');
       try {
         await fs.copyFile(src, temp);
-        if (await digest(temp) !== action.sourceHash) throw new Error('File nguồn thay đổi khi đang chép: ' + action.rel);
+        if (await digest(temp) !== action.sourceHash) throw new Error('Source file changed while copying: ' + action.rel);
         await fs.utimes(temp, sourceStat.atime, sourceStat.mtime);
         await check(plan, action);
         await fs.rename(temp, dest);
@@ -152,7 +152,7 @@ async function executePlan(plan, backupBase) {
   } catch (e) {
     report.error = e.message;
     await log();
-    throw new Error(e.message + '\nĐã chép ' + report.completed.length + ' file. Báo cáo và sao lưu: ' + run);
+    throw new Error(e.message + '\nCopied ' + report.completed.length + ' file(s). Report and backups: ' + run);
   }
 }
 module.exports = { makePlan, makeSyncPlan, executePlan, scan };
@@ -174,11 +174,11 @@ class Preview extends Modal {
     contentEl.createEl('p', { text: 'Source: ' + this.plan.source });
     contentEl.createEl('p', { text: 'Destination: ' + this.plan.target });
     const replace = this.plan.actions.filter(x => x.kind === 'replace').length;
-    contentEl.createEl('p', { text: `${this.plan.actions.length - replace} file mới · ${replace} file ghi đè · ${this.plan.unchanged} file giống nhau. ${this.plan.conflicts.length} file xung đột được bỏ qua.` });
-    contentEl.createEl('p', { text: this.plan.mode !== 'sync' ? 'Chép một chiều theo hướng đã chọn. File khác nội dung ở đích sẽ bị ghi đè kể cả khi mới hơn nguồn; bản cũ được sao lưu. File chỉ có ở đích được giữ nguyên. Đợi iCloud tải đủ và đóng Obsidian trên thiết bị khác trước khi thực hiện.' : 'Cùng đường dẫn: lấy bản có thời gian sửa cuối mới hơn. File chỉ có một bên được chép sang bên kia. Khác nội dung nhưng trùng thời gian: bỏ qua, không ghi đè. Bản cũ được sao lưu; không tự xóa hay gộp file. Đợi iCloud tải đủ và đóng Obsidian trên thiết bị khác trước khi Sync.' });
+    contentEl.createEl('p', { text: `${this.plan.actions.length - replace} new file(s) · ${replace} file(s) to overwrite · ${this.plan.unchanged} identical file(s). ${this.plan.conflicts.length} conflicting file(s) skipped.` });
+    contentEl.createEl('p', { text: this.plan.mode !== 'sync' ? 'Copies files in the selected direction. Destination files with different content will be overwritten even if they are newer; existing versions are backed up. Destination-only files are kept. Wait for iCloud to finish downloading and close Obsidian on other devices before proceeding.' : 'For matching paths, the version with the newer modification time wins. Files found on only one side are copied to the other. Different content with equal timestamps is skipped. Existing versions are backed up; files are not deleted or merged. Wait for iCloud to finish downloading and close Obsidian on other devices before syncing.' });
     const list = contentEl.createEl('ul', { cls: 'micb-preview' });
-    for (const action of this.plan.actions) list.createEl('li', { text: `${action.direction === 'upload' ? 'PC → iCloud' : 'iCloud → PC'} · ${action.kind === 'add' ? 'Thêm' : 'Ghi đè'}: ${action.rel}` });
-    for (const rel of this.plan.conflicts) list.createEl('li', { text: 'Bỏ qua — khác nội dung, trùng thời gian: ' + rel });
+    for (const action of this.plan.actions) list.createEl('li', { text: `${action.direction === 'upload' ? 'PC → iCloud' : 'iCloud → PC'} · ${action.kind === 'add' ? 'Add' : 'Overwrite'}: ${action.rel}` });
+    for (const rel of this.plan.conflicts) list.createEl('li', { text: 'Skipped — different content, equal timestamps: ' + rel });
     new Setting(contentEl).addButton(b => b.setButtonText('Cancel').onClick(() => this.close())).addButton(b => b.setButtonText(this.plan.actions.length ? 'Back Up and Run' : 'No Changes').setCta().setDisabled(!this.plan.actions.length).onClick(async () => {
       b.setDisabled(true);
       this.close();
@@ -193,7 +193,7 @@ class BridgePanel extends Modal {
     this.contentEl.createEl('h2', { text: 'Manual Sync' });
     this.contentEl.createEl('p', { text: 'Current vault: ' + this.plugin.vaultPath() });
     this.contentEl.createEl('p', { text: 'iCloud folder: ' + (this.plugin.settings.cloudPath || 'Not selected — open Path Settings below.') });
-    this.contentEl.createEl('p', { text: 'Bấm Sync để cập nhật cả hai thư mục. Bản sửa cuối mới hơn được giữ. iCloud vẫn phụ trách tải lên và tải xuống qua mạng; plugin không xác nhận trạng thái máy chủ.' });
+    this.contentEl.createEl('p', { text: 'Use Two-way Sync to update both folders and keep the newer version of each file. iCloud for Windows handles network uploads and downloads; this plugin cannot confirm server sync status.' });
     new Setting(this.contentEl).addButton(b => b.setButtonText('Two-way Sync').setCta().onClick(() => { this.close(); this.plugin.preview(); }));
     new Setting(this.contentEl).addButton(b => b.setButtonText('Upload (PC → iCloud)').onClick(() => { this.close(); this.plugin.preview('upload'); })).addButton(b => b.setButtonText('Download (iCloud → PC)').onClick(() => { this.close(); this.plugin.preview('download'); }));
     new Setting(this.contentEl).addButton(b => b.setButtonText('Path Settings').onClick(() => { this.close(); this.app.setting.open(); this.app.setting.openTabById(this.plugin.manifest.id); }));
@@ -213,18 +213,18 @@ module.exports = class ManualBridge extends Plugin {
     this.addCommand({ id: 'sync', name: 'Two-way Sync (keep newer files)', callback: () => this.preview() });
   }
   vaultPath() {
-    if (typeof this.app.vault.adapter.getBasePath !== 'function') throw new Error('Chỉ hỗ trợ Obsidian desktop.');
+    if (typeof this.app.vault.adapter.getBasePath !== 'function') throw new Error('Only Obsidian desktop is supported.');
     return this.app.vault.adapter.getBasePath();
   }
   backupPath() { return path.join(os.homedir(), 'Documents', 'Manual-iCloud-Bridge-Backups'); }
   async saveSettings() { await this.saveData(this.settings); }
   async preview(direction) {
-    if (this.busy || this.previewOpen) return new Notice('Đang có một lần xem trước hoặc đồng bộ.');
-    if (process.platform !== 'win32') return new Notice('Bản này dành cho Windows.');
+    if (this.busy || this.previewOpen) return new Notice('A preview or sync is already in progress.');
+    if (process.platform !== 'win32') return new Notice('This plugin is for Windows only.');
     this.busy = true;
-    const status = new Notice('Đang đọc và so sánh file…', 0);
+    const status = new Notice('Reading and comparing files…', 0);
     try {
-      if (!this.settings.cloudPath.trim()) throw new Error('Hãy chọn thư mục iCloud trong cài đặt plugin trước.');
+      if (!this.settings.cloudPath.trim()) throw new Error('Select your iCloud vault folder in the plugin settings first.');
       // Flush the visible editor before hashing or receiving files.
       const view = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (view?.file && view.getMode() === 'source') {
@@ -249,15 +249,15 @@ module.exports = class ManualBridge extends Plugin {
   async perform(plan, direction) {
     if (this.busy) return;
     this.busy = true;
-    const progress = new Notice('Đang sao lưu và chép file…', 0);
+    const progress = new Notice('Backing up and copying files…', 0);
     try {
       await fs.mkdir(this.backupPath(), { recursive: true });
       const result = await executePlan(plan, this.backupPath());
       const label = direction === 'upload' ? 'Upload PC → iCloud' : direction === 'download' ? 'Download iCloud → PC' : 'Two-way Sync';
-      this.settings.lastRun = `${new Date().toLocaleString('vi-VN')} — ${label}: ${result.count} file; bỏ qua ${plan.conflicts.length} xung đột. Sao lưu: ${result.backupPath}`;
+      this.settings.lastRun = `${new Date().toLocaleString('en-US')} — ${label}: ${result.count} file(s); skipped ${plan.conflicts.length} conflict(s). Backups: ${result.backupPath}`;
       await this.saveSettings();
-      new Notice(`Đã ${label}: ${result.count} file giữa hai thư mục; bỏ qua ${plan.conflicts.length} xung đột. Đợi ứng dụng iCloud truyền dữ liệu qua mạng.`, 15000);
-    } catch (e) { new Notice('Dừng đồng bộ: ' + e.message, 25000); }
+      new Notice(`${label} completed: ${result.count} file(s) copied between folders; skipped ${plan.conflicts.length} conflict(s). Wait for iCloud for Windows to finish transferring files.`, 15000);
+    } catch (e) { new Notice('Sync stopped: ' + e.message, 25000); }
     finally { progress.hide(); this.busy = false; }
   }
 };
@@ -267,13 +267,13 @@ class BridgeSettings extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl('h2', { text: 'Manual iCloud Bridge' });
-    containerEl.createEl('p', { text: 'Mở vault làm việc ngoài iCloud. Chọn đúng thư mục vault iCloud đã tạo trên iPhone/iPad (thư mục chứa các file .md), không chọn toàn bộ iCloud Drive.' });
-    new Setting(containerEl).setName('iCloud Vault Folder').setDesc('Dán đường dẫn đầy đủ hoặc bấm Choose Folder. Plugin so sánh hai chiều với thư mục này.').addText(t => t.setPlaceholder('C:\\Users\\…\\iCloudDrive\\Obsidian\\Overall').setValue(this.plugin.settings.cloudPath).onChange(async value => { this.plugin.settings.cloudPath = value; await this.plugin.saveSettings(); })).addButton(b => b.setButtonText('Choose Folder').onClick(async () => {
-      try { const selected = await pickFolder(); if (selected) { this.plugin.settings.cloudPath = selected; await this.plugin.saveSettings(); this.display(); } } catch (e) { new Notice('Không mở được hộp chọn. Hãy dán đường dẫn vào ô: ' + e.message); }
+    containerEl.createEl('p', { text: 'Keep your working vault outside iCloud Drive. Select the iCloud vault folder created on your iPhone or iPad (the folder containing your .md files), not the entire iCloud Drive folder. Install and sign in to iCloud for Windows on your laptop to sync with your Apple devices.' });
+    new Setting(containerEl).setName('iCloud Vault Folder').setDesc('Paste the full path or click Choose Folder. The plugin syncs your local vault with this folder.').addText(t => t.setPlaceholder('C:\\Users\\…\\iCloudDrive\\Obsidian\\Overall').setValue(this.plugin.settings.cloudPath).onChange(async value => { this.plugin.settings.cloudPath = value; await this.plugin.saveSettings(); })).addButton(b => b.setButtonText('Choose Folder').onClick(async () => {
+      try { const selected = await pickFolder(); if (selected) { this.plugin.settings.cloudPath = selected; await this.plugin.saveSettings(); this.display(); } } catch (e) { new Notice('Could not open the folder picker. Paste the folder path into the field instead: ' + e.message); }
     }));
-    containerEl.createEl('p', { text: 'Sao lưu file bị ghi đè: ' + this.plugin.backupPath() });
-    containerEl.createEl('p', { text: 'Đồng bộ ghi chú, Canvas và tệp đính kèm. Bỏ qua cấu hình .obsidian, .git, .trash. Các bản trùng có sẵn được giữ nguyên; plugin không tự gộp.' });
+    containerEl.createEl('p', { text: 'Backups of overwritten files: ' + this.plugin.backupPath() });
+    containerEl.createEl('p', { text: 'Syncs notes, Canvas files, and attachments. Excludes vault configuration folders, .git, and .trash. Existing duplicates are kept; files are not automatically merged.' });
     new Setting(containerEl).setName('Sync Panel').addButton(b => b.setButtonText('Open Sync Panel').onClick(() => new BridgePanel(this.app, this.plugin).open()));
-    if (this.plugin.settings.lastRun) containerEl.createEl('p', { text: 'Lần gần nhất: ' + this.plugin.settings.lastRun });
+    if (this.plugin.settings.lastRun) containerEl.createEl('p', { text: 'Last run: ' + this.plugin.settings.lastRun });
   }
 }
